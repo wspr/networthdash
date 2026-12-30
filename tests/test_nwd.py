@@ -76,3 +76,35 @@ def test_fund_yield():
         }
     )
     assert fund_yield(data, "val", "div") == pytest.approx(0.04)
+
+
+@pytest.mark.parametrize(
+    ("divs_2025", "prev_years", "full"),
+    [
+        (2, True, False),  # 2 of 4 quarterly payments so far: faint
+        (4, True, True),  # all 4 received: fully coloured
+        (4, False, False),  # no earlier years to compare with: faint
+    ],
+)
+def test_dividend_bar_complete(divs_2025, prev_years, full):
+    import matplotlib.pyplot as plt
+    import pandas as pd
+
+    from src.main import panel_fund_dividends
+
+    rows = []
+    years = [2024, 2025] if prev_years else [2025]
+    for yr in years:
+        for q in range(4 if yr < 2025 else divs_2025):
+            rows.append({"Year": yr, "Days": yr - years[0] + q / 4, "div": 100})
+    data = pd.DataFrame(rows)
+    cfg = nwd.Config(**std)
+    cfg.since_yr, cfg.until_yr = years[0], 2025
+    cfg.anon = False
+
+    fig, ax = plt.subplots()
+    panel_fund_dividends(cfg, ax, data, "div")
+    alpha = {round(p.get_x() + p.get_width() / 2 + years[0] - 0.5): p.get_alpha()
+             for p in ax.patches}
+    plt.close(fig)
+    assert (alpha[2025] == 1.0) == full

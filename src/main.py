@@ -1994,10 +1994,15 @@ def panel_fund_dividends(config, ax, data, div):
     by_yr = data.groupby("Year")[div].sum()
     by_yr = by_yr[(by_yr.index >= config.since_yr) & (by_yr.index <= config.until_yr)]
     this_yr = data["Year"].iat[-1]
+    # The current year is complete once it has as many payments as the most
+    # in any previous year; with no previous payments it stays incomplete
+    counts = data[data[div] > 0].groupby("Year")[div].count()
+    prev_most = counts[counts.index < this_yr].max() if len(counts) else 0
+    this_done = prev_most > 0 and counts.get(this_yr, 0) >= prev_most
     # bars span each calendar year on the same x-axis as the other panels;
-    # the current (partial) year is drawn fainter
+    # an incomplete current year is drawn fainter
     for done in (True, False):
-        yrs = by_yr[(by_yr.index != this_yr) == done]
+        yrs = by_yr[((by_yr.index != this_yr) | this_done) == done]
         ax.bar(
             yrs.index - config.since_yr + 0.5,
             yrs.to_numpy(),
