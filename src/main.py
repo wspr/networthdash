@@ -9,7 +9,7 @@ import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.ticker import AutoMinorLocator
+from matplotlib.ticker import AutoMinorLocator, MaxNLocator, PercentFormatter
 
 from .config import Config
 
@@ -463,6 +463,7 @@ def create_dashboard_share4(config, alldata):
     is_fund = alldata[fund_col] == fund
     alldata["fundSpend"] = alldata[expend_col].where(is_fund, 0)
     alldata["fundPrice"] = alldata[expend_col + "_price"].where(is_fund, 0)
+    alldata["fundUnits"] = alldata[expend_col + "_count"].where(is_fund, 0).cumsum()
     data = alldata[is_fund].reset_index(drop=True)
     config.window_ind = data.Days > (data.Days.iat[-1] - config.linear_window)
 
@@ -544,6 +545,10 @@ def create_dashboard_share4(config, alldata):
     # Dividends paid by this fund, totalled per year
     if has_div:
         panel_fund_dividends(config, ax4, alldata, div_col)
+        ax44 = ax4.twinx()
+        panel_fund_annual_returns(config, ax44, alldata, val_col, "fundUnits", div_col)
+        align_zero(config, ax4, ax44)
+        legend_twin(config, ax4, ax44)
         # line up the time axes, extending to the end of the current year
         xlims = [*ax3.get_xlim(), *ax4.get_xlim()]
         ax3.set_xlim(min(xlims), max(xlims))
@@ -1944,11 +1949,7 @@ def panel_fund_dividends(config, ax, data, div):
     by_yr = data.groupby("Year")[div].sum()
     by_yr = by_yr[(by_yr.index >= config.since_yr) & (by_yr.index <= config.until_yr)]
     this_yr = data["Year"].iat[-1]
-    # The current year is complete once it has as many payments as the most
-    # in any previous year; with no previous payments it stays incomplete
-    counts = data[data[div] > 0].groupby("Year")[div].count()
-    prev_most = counts[counts.index < this_yr].max() if len(counts) else 0
-    this_done = prev_most > 0 and counts.get(this_yr, 0) >= prev_most
+    this_done = dividend_year_complete(data, div)
     # bars span each calendar year on the same x-axis as the other panels;
     # an incomplete current year is drawn fainter
     for done in (True, False):
@@ -1959,6 +1960,7 @@ def panel_fund_dividends(config, ax, data, div):
             width=0.8,
             color=config.colors.income,
             alpha=1.0 if done else 0.4,
+            label="Dividends" if done else None,
         )
     ax.axvline(x=data.Days.iat[-1], linestyle="--", color=config.colors.dashes)
 
@@ -1973,6 +1975,97 @@ def panel_fund_dividends(config, ax, data, div):
     if config.anon:
         ax.set_yticklabels([])
         ax.set_ylabel("Amount", color=config.colors.text)
+
+
+def dividend_year_complete(data, div):
+    # The current year is complete once it has as many payments as the most
+    # in any previous year; with no previous payments it stays incomplete
+    this_yr = data["Year"].iat[-1]
+    counts = data[data[div] > 0].groupby("Year")[div].count()
+    prev_most = counts[counts.index < this_yr].max() if len(counts) else 0
+    return bool(prev_most > 0 and counts.get(this_yr, 0) >= prev_most)
+
+
+def fund_annual_returns(config, data, val, units, div):
+    # Per calendar year, per unit held: dividend yield, price growth and their
+    # sum. Unit price is value / units so new purchases do not count as growth;
+    # rows with no recorded value carry the last known price forward.
+    held = data[units].to_numpy(dtype=float)
+    worth = data[val].to_numpy(dtype=float)
+    price = pd.Series(
+        np.where((worth > 0) & (held > 0), worth / np.where(held > 0, held, 1), np.nan)
+    ).ffill()
+    per_unit = np.where(held > 0, data[div] / np.where(held > 0, held, 1), 0.0)
+
+    rows = {}
+    for yr in config.years_uniq:
+        in_yr = (data["Year"] == yr).to_numpy()
+        p_end = price[in_yr].dropna()
+        if len(p_end) == 0:
+            continue
+        p_before = price[(data["Year"] < yr).to_numpy()].dropna()
+        p_start = p_before.iat[-1] if len(p_before) else p_end.iat[0]
+        yld = per_unit[in_yr].sum() / p_start
+        growth = p_end.iat[-1] / p_start - 1
+        rows[yr] = {"yield": yld, "growth": growth, "total": yld + growth}
+    return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def panel_fund_annual_returns(config, ax, data, val, units, div):
+    color_axes(config, ax)
+    annual = fund_annual_returns(config, data, val, units, div)
+    if len(annual) == 0:
+        return
+    xx = annual.index - config.since_yr + 0.5
+    # an incomplete current year gets hollow markers, like its faint bar
+    partial = annual.index[-1] == data["Year"].iat[-1] and not dividend_year_complete(
+        data, div
+    )
+    for col, label, color in (
+        ("yield", "Yield", config.colors.yld),
+        ("growth", "Growth", config.colors.growth),
+        ("total", "Total return", config.colors.total_return),
+    ):
+        yy = 100 * annual[col].to_numpy()
+        ax.plot(
+            xx,
+            yy,
+            marker="o",
+            markersize=config.markersize,
+            linewidth=config.linewidth,
+            color=color,
+            label=label,
+        )
+        if partial:
+            ax.plot(
+                xx[-1:],
+                yy[-1:],
+                marker="o",
+                markersize=config.markersize,
+                linestyle="None",
+                color=color,
+                markerfacecolor=config.colors.axis,
+            )
+    ax.axhline(0, color=config.colors.dashes, linewidth=0.5)
+    ax.yaxis.set_major_formatter(PercentFormatter(decimals=0))
+    ax.tick_params(axis="y", labelcolor=config.colors.tick)
+
+
+def align_zero(config, ax, ax_twin):
+    # Line up zero on twin axes when the right-hand one goes negative;
+    # the left (dollar) axis is then only labelled from zero up
+    _, hi = ax.get_ylim()
+    t_lo, t_hi = ax_twin.get_ylim()
+    t_hi = max(t_hi, 0.01)
+    if t_lo < 0:
+        ax.set_ylim(hi * t_lo / t_hi, hi)
+        ticks = [t for t in MaxNLocator(nbins=4).tick_values(0, hi) if t <= hi]
+        ax.set_yticks(ticks)
+        ax.set_yticklabels([int_to_dollars(config, int(tick)) for tick in ticks])
+        if config.anon:
+            ax.set_yticklabels([])
+    else:
+        ax_twin.set_ylim(0, t_hi)
 
 
 def legend_twin(config, ax, ax_twin):

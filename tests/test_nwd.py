@@ -119,3 +119,26 @@ def test_expr_expend():
     assert _expr_expend(250) == 250
     with pytest.raises(ValueError, match="count x price"):
         _expr_expend("2 x 3 x 4")
+
+
+def test_fund_annual_returns():
+    import pandas as pd
+
+    from src.main import fund_annual_returns
+
+    # 10 units at $100 at the end of 2024; 10 more bought in 2025 at $110,
+    # $5/unit dividend in 2025 recorded on a row with no value; ends at $121
+    data = pd.DataFrame(
+        {
+            "Year": [2024, 2025, 2025, 2025],
+            "val": [1000, 2200, 0, 2420],
+            "units": [10, 20, 20, 20],
+            "div": [0, 0, 100, 0],
+        }
+    )
+    cfg = nwd.Config(**std)
+    cfg.years_uniq = {2024: True, 2025: True}
+    annual = fund_annual_returns(cfg, data, "val", "units", "div")
+    assert annual.loc[2025, "growth"] == pytest.approx(0.21)  # $100 -> $121
+    assert annual.loc[2025, "yield"] == pytest.approx(0.05)  # $5 on $100
+    assert annual.loc[2025, "total"] == pytest.approx(0.26)

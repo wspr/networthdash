@@ -40,6 +40,14 @@ class Colors:
         Colour of Cash lines/labels.
     expend : str
         Colour of lines/labels for expenditure on shares investments.
+    income : str
+        Colour of income lines/labels.
+    yld : str
+        Colour of the annual dividend yield line.
+    growth : str
+        Colour of the annual price growth line.
+    total_return : str
+        Colour of the annual total return (yield + growth) line.
     """
 
     bg: str = "#272727"
@@ -59,6 +67,9 @@ class Colors:
     cash: str = "#ffa1a1"
     expend: str = "#e9a8ff"
     income: str = "#e3a3aa"
+    yld: str = "#ffd166"
+    growth: str = "#4dd0c8"
+    total_return: str = "#ff8c42"
 
     def __getitem__(self, key: str) -> str:
         return getattr(self, key)
