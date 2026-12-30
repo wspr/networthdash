@@ -2345,9 +2345,11 @@ def fund_irr(data, val, spend, div=None):
 def fund_average_returns(config, data, val, units, div):
     # Mean of the annual figures, leaving out an incomplete current year
     annual = fund_annual_returns(config, data, val, units, div)
-    if len(annual) and annual.index[-1] == data["Year"].iat[-1]:
-        if not dividend_year_complete(data, div):
-            annual = annual.iloc[:-1]
+    this_yr = data["Year"].iat[-1]
+    if len(annual) and annual.index[-1] == this_yr and not dividend_year_complete(
+        data, div
+    ):
+        annual = annual.iloc[:-1]
     if len(annual) == 0:
         return {}
     return annual.mean().to_dict()
