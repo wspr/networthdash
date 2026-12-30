@@ -1992,9 +1992,7 @@ def fund_annual_returns(config, data, val, units, div):
     # rows with no recorded value carry the last known price forward.
     held = data[units].to_numpy(dtype=float)
     worth = data[val].to_numpy(dtype=float)
-    price = pd.Series(
-        np.where((worth > 0) & (held > 0), worth / np.where(held > 0, held, 1), np.nan)
-    ).ffill()
+    price = pd.Series(np.where((worth > 0) & (held > 0), worth / np.where(held > 0, held, 1), np.nan)).ffill()
     per_unit = np.where(held > 0, data[div] / np.where(held > 0, held, 1), 0.0)
 
     rows = {}
@@ -2018,9 +2016,7 @@ def panel_fund_annual_returns(config, ax, data, val, units, div):
         return
     xx = annual.index - config.since_yr + 0.5
     # an incomplete current year gets hollow markers, like its faint bar
-    partial = annual.index[-1] == data["Year"].iat[-1] and not dividend_year_complete(
-        data, div
-    )
+    partial = annual.index[-1] == data["Year"].iat[-1] and not dividend_year_complete(data, div)
     for col, label, color in (
         ("yield", "Yield", config.colors.yld),
         ("growth", "Growth", config.colors.growth),
