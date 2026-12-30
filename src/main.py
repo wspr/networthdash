@@ -30,9 +30,7 @@ def dashboard(config: Config):
     ############# HELPERS
 
     config.errors = {}
-    config.errors["DateColMissing"] = (
-        f"One column must be called '{config.strings.datecol}'."
-    )
+    config.errors["DateColMissing"] = f"One column must be called '{config.strings.datecol}'."
 
     config.dotstyle = {
         "marker": config.marker,
@@ -55,13 +53,9 @@ def dashboard(config: Config):
     alldata["Year"] = dates_to_years(config, alldata)
 
     expend_count_cols = [col + "_count" for col in config.expend_cols]
-    alldata[expend_count_cols] = _df_map(
-        alldata[config.expend_cols], _expr_expend_count
-    )
+    alldata[expend_count_cols] = _df_map(alldata[config.expend_cols], _expr_expend_count)
     expend_price_cols = [col + "_price" for col in config.expend_cols]
-    alldata[expend_price_cols] = _df_map(
-        alldata[config.expend_cols], _expr_expend_price
-    )
+    alldata[expend_price_cols] = _df_map(alldata[config.expend_cols], _expr_expend_price)
 
     alldata[config.expend_cols] = _df_map(alldata[config.expend_cols], _expr_expend)
     alldata[config.cash_cols] = _df_map(alldata[config.cash_cols], _expr)
@@ -82,16 +76,12 @@ def dashboard(config: Config):
     alldata["totalCash"] = alldata[config.cash_cols].sum(axis=1)
     alldata["totalExpend"] = alldata[config.expend_cols].sum(axis=1)
     alldata["totalIncome"] = alldata[config.income_cols].sum(axis=1)
-    alldata["total"] = (
-        alldata["totalShares"] + alldata["totalSuper"] + alldata["totalCash"]
-    )
+    alldata["total"] = alldata["totalShares"] + alldata["totalSuper"] + alldata["totalCash"]
 
     alldata = alldata.sort_values(by="Days").reset_index(drop=True)
     income_grand_tot = alldata["totalIncome"].sum()
     income_sum = alldata[config.income_cols].sum()
-    config.income_minor = list(
-        income_sum[income_sum < (1 - config.income_thresh) * income_grand_tot].keys()
-    )
+    config.income_minor = list(income_sum[income_sum < (1 - config.income_thresh) * income_grand_tot].keys())
     config.iminor_bool = len(config.income_minor) > 0
 
     ## not currently used in the cash panel but this should be generalised
@@ -164,9 +154,7 @@ def create_dashboard_main7(config, alldata):
     ax3 = fig.add_axes([pane_x[1], row_y[2], pane_w, pane_h])
 
     ax4 = fig.add_axes([pane_x[0], row_gap + row_y[0] + sankey_h, sankey_w, sankey_h])
-    ax5 = fig.add_axes(
-        [pane_x[1] - 0.02, row_gap + row_y[0] + sankey_h, sankey_w, sankey_h]
-    )
+    ax5 = fig.add_axes([pane_x[1] - 0.02, row_gap + row_y[0] + sankey_h, sankey_w, sankey_h])
 
     ax6 = fig.add_axes([pane_x[0], row_y[0], sankey_w, sankey_h])
     ax7 = fig.add_axes([pane_x[1] - 0.02, row_y[0], sankey_w, sankey_h])
@@ -210,8 +198,7 @@ def create_dashboard_main7(config, alldata):
         faux_title(
             config,
             ax5,
-            "Annual shares increase\nAll-time profit = "
-            + int_to_dollars(config, config.profitloss),
+            "Annual shares increase\nAll-time profit = " + int_to_dollars(config, config.profitloss),
         )
 
     ######## PANEL 6-7 ########
@@ -325,9 +312,7 @@ def create_dashboard_main8(config, alldata):
     ax3 = fig.add_axes([pane_x[1], row_y[2], pane_w, pane_h])
 
     ax4 = fig.add_axes([pane_x[0], row_gap + row_y[0] + sankey_h, sankey_w, sankey_h])
-    ax5 = fig.add_axes(
-        [pane_x[1] - 0.02, row_gap + row_y[0] + sankey_h, sankey_w, sankey_h]
-    )
+    ax5 = fig.add_axes([pane_x[1] - 0.02, row_gap + row_y[0] + sankey_h, sankey_w, sankey_h])
 
     ax6 = fig.add_axes([pane_x[0], row_y[0], sankey_w, sankey_h])
     ax7 = fig.add_axes([pane_x[1] - 0.02, row_y[0], sankey_w, sankey_h])
@@ -381,8 +366,7 @@ def create_dashboard_main8(config, alldata):
         faux_title(
             config,
             ax5,
-            "Annual shares increase\nAll-time profit = "
-            + int_to_dollars(config, config.profitloss),
+            "Annual shares increase\nAll-time profit = " + int_to_dollars(config, config.profitloss),
         )
 
     ######## PANEL 6-7 ########
@@ -553,8 +537,7 @@ def create_dashboard_share4(config, alldata):
     faux_title(
         config,
         ax3,
-        f"{fund} profit: {int_to_dollars(config, fund_profit)}"
-        f" · Units: {fund_count}\n{irr_txt}",
+        f"{fund} profit: {int_to_dollars(config, fund_profit)} · Units: {fund_count}\n{irr_txt}",
     )
     legend_twin(config, ax3, ax33)
 
@@ -678,12 +661,7 @@ def read_headers(config):
 
 def savefiles(config, fig):
     saveprefix = config.saveprefix or os.path.splitext(config.csv)[0]
-    filename = (
-        config.savedir
-        + saveprefix
-        + "-"
-        + datetime.now(timezone.utc).strftime(config.savesuffix)
-    )
+    filename = config.savedir + saveprefix + "-" + datetime.now(timezone.utc).strftime(config.savesuffix)
 
     if config.anon:
         filename = filename + "-anon"
@@ -705,9 +683,7 @@ def dates_to_years(config, alldata):
     if datecol not in allcols:
         raise RuntimeError(config.errors.DateColMissing)
 
-    return alldata[datecol].apply(
-        lambda x: datetime.strptime(x, config.datefmt).replace(tzinfo=timezone.utc).year
-    )
+    return alldata[datecol].apply(lambda x: datetime.strptime(x, config.datefmt).replace(tzinfo=timezone.utc).year)
 
 
 def dates_to_days(config, data):
@@ -909,9 +885,7 @@ def panel_all_vs_time(config, ax, data):
 
     # super
     if config.super_bool:
-        rd2, yd2 = extrap(
-            data.Days[config.window_ind], data.totalSuper[config.window_ind]
-        )
+        rd2, yd2 = extrap(data.Days[config.window_ind], data.totalSuper[config.window_ind])
         ax.plot(rd2, yd2, **config.projstyle, color=config.colors.super)
 
         ind = data.totalSuper[config.expstart : -1] > 0
@@ -919,14 +893,10 @@ def panel_all_vs_time(config, ax, data):
         val = data.totalSuper[config.expstart : -1][ind]
         extrap_exp(ax, days, val, {"color": config.colors.super})
 
-        ax.plot(
-            data.Days, data.totalSuper, color=config.colors.super, **config.dotstyle
-        )
+        ax.plot(data.Days, data.totalSuper, color=config.colors.super, **config.dotstyle)
 
     if config.shares_bool:
-        rd3, yd3 = extrap(
-            data.Days[config.window_ind], data.totalShares[config.window_ind]
-        )
+        rd3, yd3 = extrap(data.Days[config.window_ind], data.totalShares[config.window_ind])
         ax.plot(rd3, yd3, **config.projstyle, color=config.colors.shares)
 
         ind = data["totalShares"][config.expstart : -1] > 0
@@ -942,9 +912,7 @@ def panel_all_vs_time(config, ax, data):
         )
 
     if config.cash_bool:
-        ax.plot(
-            data.Days, data["totalCash"], **config.dotstyle, color=config.colors.cash
-        )
+        ax.plot(data.Days, data["totalCash"], **config.dotstyle, color=config.colors.cash)
 
     ############% LABELS
 
@@ -997,11 +965,7 @@ def panel_all_vs_time(config, ax, data):
     ax.set_ylim(0, clim[1])
 
     if not config.anon:
-        txtstr = (
-            f"{config.retire_ratio:.1%} rule\n= "
-            f"{int_to_dollars(config, config.retire_ratio * retire_worth)}"
-            f"/yr"
-        )
+        txtstr = f"{config.retire_ratio:.1%} rule\n= {int_to_dollars(config, config.retire_ratio * retire_worth)}/yr"
         ax.text(
             0.98 * rd1[-1],
             0.95 * retire_worth,
@@ -1146,11 +1110,7 @@ def panel_window(
         ax.set_ylim(0.0, y_max)
 
     if not config.anon and extrap:
-        peryrtext = (
-            ""
-            if config.linear_window == 1
-            else ("\n" + int_to_dollars(config, gain / elap) + "/yr")
-        )
+        peryrtext = "" if config.linear_window == 1 else ("\n" + int_to_dollars(config, gain / elap) + "/yr")
         txtstr = "Δ=" + int_to_dollars(config, gain) + peryrtext
         ax.text(
             x_min + 0.05 * (x_max - x_min),
@@ -1181,9 +1141,7 @@ def panel_total_window(config, ax, data, xticklabels=True):  # noqa: FBT002
 
 
 def panel_cash_window(config, ax, data, xticklabels=True):  # noqa: FBT002
-    panel_window(
-        config, ax, data, "totalCash", "cash", xticklabels=xticklabels, extrap=False
-    )
+    panel_window(config, ax, data, "totalCash", "cash", xticklabels=xticklabels, extrap=False)
 
 
 def panel_shares_window(config, ax, data, xticklabels=True):  # noqa: FBT002
@@ -1285,11 +1243,7 @@ def panel_shares_tot_exp(config, ax, ax33, data, data_sp):
         if config.anon:
             txt = "Shares\nincrease"
         else:
-            peryrtext = (
-                ""
-                if config.linear_window == 1
-                else ("\n" + int_to_dollars(config, gain / elap) + "/yr")
-            )
+            peryrtext = "" if config.linear_window == 1 else ("\n" + int_to_dollars(config, gain / elap) + "/yr")
             txt = "Shares\nincrease\n" + int_to_dollars(config, gain) + peryrtext
         ax.text(
             x_min + 0.05 * (x_max - x_min),
@@ -1305,9 +1259,7 @@ def panel_shares_tot_exp(config, ax, ax33, data, data_sp):
             txtstr = f"Bought =\n{pcgr:2.0f}% of growth"
         else:
             val = sharebuy.iat[-1] - sharebuy.iat[0]
-            txtstr = (
-                "Bought " + int_to_dollars(config, val) + f"\n{pcgr:2.0f}% of growth"
-            )
+            txtstr = "Bought " + int_to_dollars(config, val) + f"\n{pcgr:2.0f}% of growth"
         x_min, x_max = ax.get_xlim()
         y_min, y_max = ax.get_ylim()
         ax.text(
@@ -1400,9 +1352,7 @@ def panel_total_breakdown(config, data, ax):
         total_cols = ["totalShares", "totalSuper", "totalCash"]
         for yr in config.years_uniq:
             total_by_yr[f"f{yr}"] = total_cols
-            total_by_yr[yr] = get_total_totals(
-                data[data["Year"] == yr], total_cols
-            ).values()
+            total_by_yr[yr] = get_total_totals(data[data["Year"] == yr], total_cols).values()
         return pd.DataFrame(total_by_yr)
 
     ldict = {
@@ -1483,9 +1433,7 @@ def panel_income_breakdown(config, data, ax):
         total_by_yr = {}
         for yr in config.years_uniq:
             total_by_yr[f"f{yr}"] = income_cols
-            total_by_yr[yr] = get_inc_totals(
-                data[data["Year"] == yr], income_cols
-            ).values()
+            total_by_yr[yr] = get_inc_totals(data[data["Year"] == yr], income_cols).values()
         return pd.DataFrame(total_by_yr)
 
     ssdata = sankey_income(data, config.income_minor)
@@ -1562,9 +1510,7 @@ def panel_shares_breakdown(config, data, ax):
         total_by_yr = {}
         for yr in config.years_uniq:
             total_by_yr[f"f{yr}"] = config.shares_cols
-            total_by_yr[yr] = get_shares_totals(
-                data[data["Year"] == yr], config.shares_cols
-            ).values()
+            total_by_yr[yr] = get_shares_totals(data[data["Year"] == yr], config.shares_cols).values()
         return pd.DataFrame(total_by_yr)
 
     sky.sankey(
@@ -1635,9 +1581,7 @@ def panel_super_breakdown(config, data, ax):
         total_by_yr = {}
         for yr in config.years_uniq:
             total_by_yr[f"f{yr}"] = config.super_cols
-            total_by_yr[yr] = get_super_totals(
-                data[data["Year"] == yr], config.super_cols
-            ).values()
+            total_by_yr[yr] = get_super_totals(data[data["Year"] == yr], config.super_cols).values()
         return pd.DataFrame(total_by_yr)
 
     sky.sankey(
@@ -1708,9 +1652,7 @@ def panel_cash_breakdown(config, data, ax):
         total_by_yr = {}
         for yr in config.years_uniq:
             total_by_yr[f"f{yr}"] = config.cash_cols
-            total_by_yr[yr] = get_cash_totals(
-                data[data["Year"] == yr], config.cash_cols
-            ).values()
+            total_by_yr[yr] = get_cash_totals(data[data["Year"] == yr], config.cash_cols).values()
         return pd.DataFrame(total_by_yr)
 
     sky.sankey(
@@ -2262,9 +2204,7 @@ def sankey_shares(config, data):
     total_by_yr = {}
     for yr in config.years_uniq:
         total_by_yr[f"f{yr}"] = ["Bought", "Growth"]
-        total_by_yr[yr] = get_totals(
-            data[data["Year"] == yr], "totalShares", "totalExpend"
-        ).values()
+        total_by_yr[yr] = get_totals(data[data["Year"] == yr], "totalShares", "totalExpend").values()
     return pd.DataFrame(total_by_yr)
 
 
@@ -2370,20 +2310,14 @@ def single_hue_colormap(
 
     if mode == "lightness":
         lightness_values = np.linspace(lightness_range[0], lightness_range[1], n)
-        colors = [
-            colorsys.hls_to_rgb(hue, lightness, saturation)
-            for lightness in lightness_values
-        ]
+        colors = [colorsys.hls_to_rgb(hue, lightness, saturation) for lightness in lightness_values]
 
     elif mode == "saturation":
         # Lightness from dark to light
         lightness_values = np.linspace(lightness_range[0], lightness_range[1], n)
         # Saturation ramps: dull -> vivid -> dull
         sat_values = np.sin(np.linspace(0, np.pi, n))  # in [0,1]
-        colors = [
-            colorsys.hls_to_rgb(hue, lightness, s)
-            for lightness, s in zip(lightness_values, sat_values)
-        ]
+        colors = [colorsys.hls_to_rgb(hue, lightness, s) for lightness, s in zip(lightness_values, sat_values)]
 
     else:
         error_msg = "mode must be 'lightness' or 'saturation'"
