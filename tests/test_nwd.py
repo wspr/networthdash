@@ -108,3 +108,14 @@ def test_dividend_bar_complete(divs_2025, prev_years, full):
              for p in ax.patches}
     plt.close(fig)
     assert (alpha[2025] == 1.0) == full
+
+
+def test_expr_expend():
+    from src.main import _expr_expend, _expr_expend_count, _expr_expend_price
+
+    assert _expr_expend("10 x 5.5") == 55.0
+    assert _expr_expend_count("$10x5.5") == 10
+    assert _expr_expend_price("10 x 5.5") == 5.5
+    assert _expr_expend(250) == 250
+    with pytest.raises(ValueError, match="count x price"):
+        _expr_expend("2 x 3 x 4")

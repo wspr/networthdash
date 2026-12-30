@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import colorsys
 import os
 from datetime import datetime, timezone
@@ -760,37 +762,43 @@ def _expr(value):
         return float(value)
 
 
+def _split_count_price(value: str) -> tuple[str, str]:
+    try:
+        count, price = value.split("x")
+    except ValueError:
+        msg = f"Can only split fund expend into '[-] count x price', not {value!r}"
+        raise ValueError(msg) from None
+    return count, price
+
+
 def _expr_expend(value: str | int) -> int | float:
-    if isinstance(value, int) or isinstance(value, float):
+    if isinstance(value, (int, float)):
         return value
     value = value.replace("$", "").replace(" ", "")
     if "x" not in value:
         return float(value)
-    vals = value.split("x")
-    assert len(vals) == 2, "Can only split fund expend into '[-] count x price'"
-    return int(vals[0]) * float(vals[1])
+    count, price = _split_count_price(value)
+    return int(count) * float(price)
 
 
 def _expr_expend_count(value: str | int) -> int | float:
-    if isinstance(value, int) or isinstance(value, float):
+    if isinstance(value, (int, float)):
         return value
     value = value.replace("$", "").replace(" ", "")
     if "x" not in value:
         return 0
-    vals = value.split("x")
-    assert len(vals) == 2, "Can only split fund expend into '[-] count x price'"
-    return int(vals[0])
+    count, _ = _split_count_price(value)
+    return int(count)
 
 
 def _expr_expend_price(value: str | int) -> int | float:
-    if isinstance(value, int) or isinstance(value, float):
+    if isinstance(value, (int, float)):
         return value
     value = value.replace("$", "").replace(" ", "")
     if "x" not in value:
         return 0.0
-    vals = value.split("x")
-    assert len(vals) == 2, "Can only split fund expend into '[-] count x price'"
-    return float(vals[1])
+    _, price = _split_count_price(value)
+    return float(price)
 
 
 def _evaluate_multiply_divide(expr):
@@ -1084,10 +1092,10 @@ def panel_window(
     data,
     name,
     col,
-    xticklabels=False,
-    extrap=True,
-    yzero=False,
-):  # noqa: FBT002
+    xticklabels=False,  # noqa: FBT002
+    extrap=True,  # noqa: FBT002
+    yzero=False,  # noqa: FBT002
+):
     color_axes(config, ax)
 
     if extrap:
@@ -1852,7 +1860,7 @@ def panel_income_window(config, ax, data, xticklabels=True, thresh=None):  # noq
     ax.tick_params(axis="y", labelcolor=config.colors[col])
 
     x_max = max(data.Days)
-    y_min, y_max = ax.get_ylim()
+    _, y_max = ax.get_ylim()
 
     ax.set_xlim(np.ceil(x_max) - 2, np.ceil(x_max))
     ax.axvline(x=np.ceil(x_max) - 1, linestyle="-", color=config.colors.dashes)
@@ -1914,7 +1922,7 @@ def panel_cash_window_detail(config, ax, data, xticklabels=True, thresh=None):  
     ax.tick_params(axis="y", labelcolor=config.colors[col])
 
     x_max = max(data.Days)
-    y_min, y_max = ax.get_ylim()
+    _, y_max = ax.get_ylim()
 
     ax.set_xlim(np.ceil(x_max) - 2, np.ceil(x_max))
     ax.axvline(x=np.ceil(x_max) - 1, linestyle="-", color=config.colors.dashes)
@@ -1940,13 +1948,13 @@ def panel_expend_share_detail(
     ax,
     data,
     name,
-    xticklabels=True,
+    xticklabels=True,  # noqa: FBT002
     legend="",
-    cumsum=False,
-    yzero=True,
-    grid=True,
+    cumsum=False,  # noqa: FBT002
+    yzero=True,  # noqa: FBT002
+    grid=True,  # noqa: FBT002
     color=None,
-):  # noqa: FBT002
+):
     color_axes(config, ax)
 
     ax.axvline(x=data.Days.iat[-1], linestyle="--", color=config.colors.dashes)
@@ -1975,7 +1983,7 @@ def panel_expend_share_detail(
         ax.grid(which="major", color=config.colors.grid, linestyle="-", linewidth=0.5)
         ax.grid(which="minor", color=config.colors.grid, linestyle="-", linewidth=0.5)
 
-    y_min, y_max = ax.get_ylim()
+    _, y_max = ax.get_ylim()
     if yzero:
         ax.set_ylim(0.0, y_max)
 
@@ -2399,7 +2407,7 @@ def color_to_hue(color_str):
         Hue value in [0,1).
     """
     r, g, b, _ = mcolors.to_rgba(color_str)  # drop alpha
-    hue, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
+    hue, _, _ = colorsys.rgb_to_hls(r, g, b)
     return hue
 
 
@@ -2419,5 +2427,5 @@ def rgb_to_hue(rgb):
     """
     print(rgb)  # noqa: T201
     r, g, b = rgb
-    hue, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
+    hue, _, _ = colorsys.rgb_to_hls(r, g, b)
     return hue
