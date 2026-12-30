@@ -554,11 +554,14 @@ def create_dashboard_share4(config, alldata):
         ax3.set_xlim(min(xlims), max(xlims))
         ax4.set_xlim(min(xlims), max(xlims))
         div_total = round(sum(alldata[div_col]))
+        ave = fund_average_returns(config, alldata, val_col, "fundUnits", div_col)
         faux_title(
             config,
             ax4,
-            f"{fund} dividends: {int_to_dollars(config, div_total)}"
-            f" · Yield: {_pc(fund_yield(alldata, val_col, div_col))}",
+            f"Total dividends: {config.currencysign}{div_total:,}\n"
+            f"Ave yield: {_pc(ave.get('yield'))} p.a.\n"
+            f"Ave growth: {_pc(ave.get('growth'))} p.a.\n"
+            f"Ave return: {_pc(ave.get('total'))} p.a.",
         )
     else:
         color_axes(config, ax4)
@@ -1968,7 +1971,8 @@ def panel_fund_dividends(config, ax, data, div):
     ax.grid(which="major", color=config.colors.grid, linestyle="-", linewidth=0.5)
     ax.grid(which="minor", color=config.colors.grid, linestyle="-", linewidth=0.5)
     ax.set_axisbelow(True)
-    ax.set_ylim(0, 1.15 * ax.get_ylim()[1])
+    # headroom for the multi-line label
+    ax.set_ylim(0, 1.7 * ax.get_ylim()[1])
     ax.tick_params(axis="y", labelcolor=config.colors.tick)
     yticks_dollars(config, ax)
 
@@ -2043,6 +2047,10 @@ def panel_fund_annual_returns(config, ax, data, val, units, div):
                 markerfacecolor=config.colors.axis,
             )
     ax.axhline(0, color=config.colors.dashes, linewidth=0.5)
+    # headroom so the multi-line label above the data stays clear
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(min(lo, 0), hi + 0.7 * (hi - min(lo, 0)))
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
     ax.yaxis.set_major_formatter(PercentFormatter(decimals=0))
     ax.tick_params(axis="y", labelcolor=config.colors.tick)
 
@@ -2334,17 +2342,15 @@ def fund_irr(data, val, spend, div=None):
     return (lo + hi) / 2
 
 
-def fund_yield(data, val, div):
-    # Dividends over the year up to the latest payment, against the latest value.
-    # The window is a little under a year so a payment exactly one year back
-    # (365 or 366 days) is not counted twice.
-    paid = data.Days[data[div] > 0]
-    worth = data[val][data[val] > 0]
-    if len(paid) == 0 or len(worth) == 0:
-        return None
-    last = paid.iat[-1]
-    trailing = sum(data[div][(data.Days > last - 0.97) & (data.Days <= last)])
-    return trailing / worth.iat[-1]
+def fund_average_returns(config, data, val, units, div):
+    # Mean of the annual figures, leaving out an incomplete current year
+    annual = fund_annual_returns(config, data, val, units, div)
+    if len(annual) and annual.index[-1] == data["Year"].iat[-1]:
+        if not dividend_year_complete(data, div):
+            annual = annual.iloc[:-1]
+    if len(annual) == 0:
+        return {}
+    return annual.mean().to_dict()
 
 
 def _pc(rate):

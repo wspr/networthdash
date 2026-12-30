@@ -62,22 +62,6 @@ def test_fund_irr():
     assert fund_irr(data, "val", "spend", "div") == pytest.approx(0.15, abs=1e-6)
 
 
-def test_fund_yield():
-    import pandas as pd
-
-    from src.main import fund_yield
-
-    # quarterly $10 dividends on rows with no recorded value; latest value $1000
-    data = pd.DataFrame(
-        {
-            "Days": [0.0, 0.1, 0.35, 0.6, 0.85, 1.1, 1.2],
-            "val": [900, 0, 0, 0, 0, 0, 1000],
-            "div": [0, 10, 10, 10, 10, 10, 0],
-        }
-    )
-    assert fund_yield(data, "val", "div") == pytest.approx(0.04)
-
-
 @pytest.mark.parametrize(
     ("divs_2025", "prev_years", "full"),
     [
@@ -142,3 +126,31 @@ def test_fund_annual_returns():
     assert annual.loc[2025, "growth"] == pytest.approx(0.21)  # $100 -> $121
     assert annual.loc[2025, "yield"] == pytest.approx(0.05)  # $5 on $100
     assert annual.loc[2025, "total"] == pytest.approx(0.26)
+
+
+def test_fund_average_returns():
+    import pandas as pd
+
+    from src.main import fund_average_returns
+
+    # 25 units throughout. 2023 at $100 (start year); 2024 at $110 paying
+    # $1/unit quarterly; 2025 at $121 paying $1.10/unit quarterly; 2026 has
+    # 1 of 4 payments so far and is left out of the averages
+    rows = []
+    for yr, price, per_unit, n in [
+        (2023, 100, 0.0, 4),
+        (2024, 110, 1.0, 4),
+        (2025, 121, 1.1, 4),
+        (2026, 121, 1.1, 1),
+    ]:
+        rows += [
+            {"Year": yr, "val": 25 * price, "units": 25, "div": 25 * per_unit}
+        ] * n
+    data = pd.DataFrame(rows)
+    cfg = nwd.Config(**std)
+    cfg.years_uniq = dict.fromkeys([2023, 2024, 2025, 2026], True)
+    ave = fund_average_returns(cfg, data, "val", "units", "div")
+    # per year: 2023 0% / 0%, 2024 10% growth / 4% yield, 2025 10% / 4%
+    assert ave["growth"] == pytest.approx(0.20 / 3)
+    assert ave["yield"] == pytest.approx(0.08 / 3)
+    assert ave["total"] == pytest.approx(0.28 / 3)
