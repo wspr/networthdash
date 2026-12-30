@@ -35,12 +35,13 @@ def test_simple(csvname, anon):
     nwd.dashboard(cfg)
 
 
+@pytest.mark.parametrize("csvname", ["nwd_example_share", "nwd_example_share_early"])
 @pytest.mark.parametrize("fund", ["VDHG", "VAS"])
 @pytest.mark.parametrize("anon", [True, False])
-def test_share4(fund, anon):
+def test_share4(csvname, fund, anon):
     cfg = nwd.Config(
         **std,
-        csv="nwd_example_share.csv",
+        csv=csvname + ".csv",
         anon=anon,
         layout="share4",
     )

@@ -496,13 +496,17 @@ def create_dashboard_share4(config, alldata):
     panel_fund_breakdown(config, alldata, ax2, val_col, "fundSpend")
     faux_title(config, ax2, fund + " breakdown")
 
+    # Bottom two panels start at the first purchase
+    first_day = alldata.Days[alldata["fundSpend"] > 0].iat[0]
+    held = alldata[alldata.Days >= first_day].reset_index(drop=True)
+
     # Worth vs cost base, with purchase price on the twin axis
     ax33 = ax3.twinx()
     color_axes(config, ax33)
     panel_expend_share_detail(
         config,
         ax3,
-        alldata,
+        held,
         val_col,
         legend="Worth",
         color=config.colors.shares,
@@ -510,7 +514,7 @@ def create_dashboard_share4(config, alldata):
     panel_expend_share_detail(
         config,
         ax3,
-        alldata,
+        held,
         "fundSpend",
         legend="Cost",
         cumsum=True,
@@ -519,7 +523,7 @@ def create_dashboard_share4(config, alldata):
     panel_expend_share_detail(
         config,
         ax33,
-        alldata,
+        held,
         "fundPrice",
         legend="Price",
         yzero=False,
@@ -528,33 +532,44 @@ def create_dashboard_share4(config, alldata):
     )
     yticks_dollars(config, ax3)
     yticks_dollars(config, ax33)
-    fund_profit = round(alldata[val_col].iloc[-1] - sum(alldata["fundSpend"]))
+    legend_twin(config, ax3, ax33)
+
+    # Dividends paid by this fund, totalled per year
     div_col = config.strings.incomecol + "_" + fund
     has_div = div_col in alldata.columns
-    irr_txt = f"Return: {_pc(fund_irr(alldata, val_col, 'fundSpend'))} p.a."
     if has_div:
-        irr_div = fund_irr(alldata, val_col, "fundSpend", div_col)
+        panel_fund_dividends(config, ax4, held, div_col)
+        ax44 = ax4.twinx()
+        panel_fund_annual_returns(config, ax44, held, val_col, "fundUnits", div_col)
+        align_zero(config, ax4, ax44)
+        legend_twin(config, ax4, ax44)
+    else:
+        color_axes(config, ax4)
+        ax4.set_xticklabels([])
+        ax4.set_yticklabels([])
+
+    # Line up the time axes from the start of the first purchase year to the
+    # end of the current year, labelled by calendar year. Titles go on after
+    # this, as faux_title places them from the axis limits.
+    x_lo = np.floor(first_day)
+    x_hi = max(ax3.get_xlim()[1], ax4.get_xlim()[1] if has_div else 0)
+    for ax in (ax3, ax4) if has_div else (ax3,):
+        ax.set_xlim(x_lo, x_hi)
+        xticks_years(config, ax)
+
+    fund_profit = round(alldata[val_col].iloc[-1] - sum(alldata["fundSpend"]))
+    irr_txt = f"Return: {_pc(fund_irr(held, val_col, 'fundSpend'))} p.a."
+    if has_div:
+        irr_div = fund_irr(held, val_col, "fundSpend", div_col)
         irr_txt += f" ({_pc(irr_div)} with dividends)"
     faux_title(
         config,
         ax3,
         f"{fund} profit: {int_to_dollars(config, fund_profit)} · Units: {fund_count}\n{irr_txt}",
     )
-    legend_twin(config, ax3, ax33)
-
-    # Dividends paid by this fund, totalled per year
     if has_div:
-        panel_fund_dividends(config, ax4, alldata, div_col)
-        ax44 = ax4.twinx()
-        panel_fund_annual_returns(config, ax44, alldata, val_col, "fundUnits", div_col)
-        align_zero(config, ax4, ax44)
-        legend_twin(config, ax4, ax44)
-        # line up the time axes, extending to the end of the current year
-        xlims = [*ax3.get_xlim(), *ax4.get_xlim()]
-        ax3.set_xlim(min(xlims), max(xlims))
-        ax4.set_xlim(min(xlims), max(xlims))
         div_total = round(sum(alldata[div_col]))
-        ave = fund_average_returns(config, alldata, val_col, "fundUnits", div_col)
+        ave = fund_average_returns(config, held, val_col, "fundUnits", div_col)
         faux_title(
             config,
             ax4,
@@ -564,9 +579,6 @@ def create_dashboard_share4(config, alldata):
             f"Ave return: {_pc(ave.get('total'))} p.a.",
         )
     else:
-        color_axes(config, ax4)
-        ax4.set_xticklabels([])
-        ax4.set_yticklabels([])
         faux_title(config, ax4, f"No '{config.strings.incomecol}' column for {fund}")
 
     plt.show()
@@ -2107,7 +2119,7 @@ def panel_fund_breakdown(config, data, ax, val, spend):
     sky.sankey(
         ax=ax,
         data=sankey_fund(config, data, val, spend),
-        titles=[yrlbl(i) for i in config.years_uniq],
+        titles=[yrlbl(i) for i in fund_years(config, data, spend)],
         sort=config.sankey_sort,
         node_gap=0.00,
         color_dict=cdict,
@@ -2214,6 +2226,14 @@ def color_axes(config, ax):
     ax.tick_params(labelcolor=config.colors.tick)
 
 
+def xticks_years(config, ax):
+    # Ticks on 1 January of each year (x is years since since_yr)
+    lo, hi = ax.get_xlim()
+    ticks = range(int(np.ceil(lo)), int(np.floor(hi)) + 1)
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([config.since_yr + t for t in ticks], color=config.colors.tick)
+
+
 def yrlbl(yr):
     yrstr = f"{yr}"
     return "'" + yrstr[2:4]
@@ -2305,10 +2325,16 @@ def sankey_shares(config, data):
     return pd.DataFrame(total_by_yr)
 
 
+def fund_years(config, data, spend):
+    # Years shown, starting from the year of the first purchase
+    first_yr = data["Year"][data[spend] > 0].iat[0]
+    return [yr for yr in config.years_uniq if yr >= first_yr]
+
+
 def sankey_fund(config, data, val, spend):
     # Year-end value of one fund split into cost base and growth
     total_by_yr = {}
-    for yr in config.years_uniq:
+    for yr in fund_years(config, data, spend):
         upto = data[data["Year"] <= yr]
         bought = sum(upto[spend])
         worth = upto[val].iat[-1]
